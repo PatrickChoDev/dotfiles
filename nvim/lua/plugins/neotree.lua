@@ -1,28 +1,21 @@
--- Set up keymaps (lazy-require neo-tree on first use)
-local function neotree_toggle_focus()
-  require('core.utils.neotree').toggle_focus()
-end
-local function neotree_toggle()
-  require('core.utils.neotree').toggle()
-end
-local function neotree_reveal()
-  require('core.utils.neotree').reveal_current_file()
-end
+local nt = require 'core.utils.neotree'
 
-vim.keymap.set('n', '<leader>e', neotree_toggle_focus, { desc = '[E]xplorer toggle focus' })
-vim.keymap.set('n', '<leader>ee', neotree_toggle, { desc = '[E]xplorer visibility' })
-vim.keymap.set('n', '<leader>ef', neotree_reveal, { desc = '[E]xplorer [F]ind current file' })
-vim.keymap.set('n', '<leader>er', neotree_reveal, { desc = '[E]xplorer [R]eveal current file' })
+vim.keymap.set('n', '<leader>e', nt.toggle_focus, { desc = '[E]xplorer toggle focus' })
+vim.keymap.set('n', '<leader>ee', nt.toggle, { desc = '[E]xplorer visibility' })
+vim.keymap.set('n', '<leader>ef', nt.reveal_current_file, { desc = '[E]xplorer [F]ind current file' })
 vim.keymap.set('n', '<leader>gs', ':Neotree float git_status<CR>', { desc = '[G]it [S]tatus' })
-vim.keymap.set('n', '\\', neotree_toggle, { desc = 'Focus Neo-tree / previous buffer' })
-vim.keymap.set('n', '<leader>ngs', ':Neotree float git_status<CR>', { desc = 'Neo-tree git status' })
+vim.keymap.set('n', '\\', nt.toggle, { desc = 'Focus Neo-tree / previous buffer' })
+
+local function update_title()
+  require('core.title').update()
+end
 
 require('window-picker').setup {
   filter_rules = {
     include_current_win = false,
     autoselect_one = true,
     bo = {
-      filetype = { 'neo-tree', 'neo-tree-popup', 'notify' },
+      filetype = { 'neo-tree', 'neo-tree-popup' },
       buftype = { 'terminal', 'quickfix' },
     },
   },
@@ -64,7 +57,6 @@ require('neo-tree').setup {
       indent_marker = '│',
       last_indent_marker = '└',
       highlight = 'NeoTreeIndentMarker',
-      with_expanders = nil,
       expander_collapsed = '',
       expander_expanded = '',
       expander_highlight = 'NeoTreeExpander',
@@ -97,7 +89,6 @@ require('neo-tree').setup {
     type = { enabled = true, required_width = 122 },
     last_modified = { enabled = true, required_width = 88 },
     created = { enabled = true, required_width = 110 },
-    symlink_target = { enabled = false },
   },
   window = {
     position = 'float',
@@ -157,7 +148,6 @@ require('neo-tree').setup {
     },
     follow_current_file = { enabled = true, leave_dirs_open = true },
     group_empty_dirs = false,
-    hijack_netrw_behavior = 'open_default',
     use_libuv_file_watcher = true,
     window = {
       mappings = {
@@ -230,23 +220,7 @@ require('neo-tree').setup {
     },
   },
   event_handlers = {
-    {
-      event = 'neo_tree_root_changed',
-      handler = function()
-        local ok, title = pcall(require, 'core.title')
-        if ok and title.update then
-          title.update()
-        end
-      end,
-    },
-    {
-      event = 'neo_tree_buffer_enter',
-      handler = function()
-        local ok, title = pcall(require, 'core.title')
-        if ok and title.update then
-          title.update()
-        end
-      end,
-    },
+    { event = 'neo_tree_root_changed', handler = update_title },
+    { event = 'neo_tree_buffer_enter', handler = update_title },
   },
 }

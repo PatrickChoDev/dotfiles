@@ -16,7 +16,7 @@ dashboard.section.buttons.val = {
   dashboard.button('r', '    Recent files', ':Telescope oldfiles <CR>'),
   dashboard.button('s', '    Search text', ':Telescope live_grep <CR>'),
   dashboard.button('p', '    Projects', function()
-    require('telescope').extensions.resession.resession()
+    require('resession').load() -- no name → vim.ui.select picker
   end),
   dashboard.button('c', '    Config', ':e $MYVIMRC <CR>'),
   dashboard.button('u', '  Update plugins', ':lua vim.pack.update()<CR>'),
@@ -26,21 +26,24 @@ dashboard.section.buttons.val = {
 
 local fortune = require('fortune').get_fortune()
 
+local function now()
+  return '󰸗 ' .. os.date '%Y-%m-%d %H:%M'
+end
+
 local date_section = {
   type = 'text',
-  val = '󰸗 ' .. os.date '%Y-%m-%d %H:%M:%S',
+  val = now(),
   opts = { position = 'center', hl = 'EcovimHeaderInfo' },
 }
 
--- Update date every second, but only while alpha is the active buffer
+-- Update the clock on each minute boundary, but only while alpha is the active buffer
 local timer = vim.uv.new_timer()
 local function update_date()
-  local buf = vim.api.nvim_get_current_buf()
-  if vim.bo[buf].filetype ~= 'alpha' then
+  if vim.bo.filetype ~= 'alpha' then
     timer:stop()
     return
   end
-  date_section.val = '󰸗 ' .. os.date '%Y-%m-%d %H:%M:%S'
+  date_section.val = now()
   pcall(vim.cmd.AlphaRedraw)
 end
 vim.api.nvim_create_autocmd('VimEnter', {
@@ -48,7 +51,8 @@ vim.api.nvim_create_autocmd('VimEnter', {
   callback = function()
     if vim.fn.argc(-1) == 0 then
       update_date()
-      timer:start(1000, 1000, vim.schedule_wrap(update_date))
+      local to_next_minute = (60 - tonumber(os.date '%S')) * 1000
+      timer:start(to_next_minute, 60000, vim.schedule_wrap(update_date))
     end
   end,
 })

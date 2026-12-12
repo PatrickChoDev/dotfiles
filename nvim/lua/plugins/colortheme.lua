@@ -3,13 +3,7 @@ require('catppuccin').setup {
     light = 'latte',
     dark = 'mocha',
   },
-  transparent_background = false,
   auto_integrations = true,
-  dim_inactive = {
-    enabled = false,
-    shade = 'dark',
-    percentage = 0.15,
-  },
   highlight_overrides = {
     all = function(colors)
       return {
@@ -22,17 +16,8 @@ require('catppuccin').setup {
     end,
   },
 }
+-- Light/dark follows the terminal: Nvim queries its background (OSC 11) and, via DEC mode 2031,
+-- re-queries when the terminal's theme changes. Changing 'background' reloads the colorscheme, and
+-- catppuccin's default flavour 'auto' maps it to latte/mocha. Don't set 'background' anywhere:
+-- an explicit value pins it and stops the auto-update.
 vim.cmd.colorscheme 'catppuccin-nvim'
-
--- Auto-switch between latte (light) and mocha (dark) when macOS appearance changes.
-require('auto-dark-mode').setup {
-  set_dark_mode = function()
-    vim.o.background = 'dark'
-    vim.cmd.colorscheme 'catppuccin-nvim'
-  end,
-  set_light_mode = function()
-    vim.o.background = 'light'
-    vim.cmd.colorscheme 'catppuccin-nvim'
-  end,
-  update_interval = 3000, -- poll every 3 s
-}

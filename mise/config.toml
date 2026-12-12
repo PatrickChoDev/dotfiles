@@ -5,10 +5,12 @@ deno = "latest"
 gh = "latest"
 go = "latest"
 node = "lts"
+pi = "latest"
 pnpm = "latest"
-python = "3.14"
+python = "3.15"
 uv = "latest"
 
 [settings]
 idiomatic_version_file = true
 experimental = true
+minimum_release_age_excludes = ["pi", "jq", "npm:prettier", "npm:*"]

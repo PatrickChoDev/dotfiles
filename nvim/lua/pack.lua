@@ -23,7 +23,6 @@ vim.api.nvim_create_autocmd('PackChanged', {
 vim.pack.add({
   -- Theme (load first — priority plugin)
   { src = gh 'catppuccin/nvim', name = 'catppuccin' },
-  gh 'f-person/auto-dark-mode.nvim',
 
   -- Icons & UI dependencies
   gh 'nvim-tree/nvim-web-devicons',
@@ -31,7 +30,6 @@ vim.pack.add({
   gh 'nvim-lua/plenary.nvim',
 
   -- Notifications & UI
-  gh 'rcarriga/nvim-notify',
   gh 'folke/noice.nvim',
 
   -- File explorer
@@ -49,7 +47,6 @@ vim.pack.add({
   { src = gh 'nvim-telescope/telescope.nvim', version = 'master' },
   gh 'nvim-telescope/telescope-fzf-native.nvim',
   gh 'nvim-telescope/telescope-ui-select.nvim',
-  gh 'scottmckendry/pick-resession.nvim',
 
   -- LSP
   gh 'neovim/nvim-lspconfig',
@@ -80,9 +77,6 @@ vim.pack.add({
   gh 'goolord/alpha-nvim',
   gh 'rubiin/fortune.nvim',
 
-  -- Indent guides
-  gh 'lukas-reineke/indent-blankline.nvim',
-
   -- Editor utilities
   gh 'tpope/vim-sleuth',
   gh 'folke/which-key.nvim',
@@ -91,24 +85,14 @@ vim.pack.add({
   gh 'folke/zen-mode.nvim',
   { src = gh 'catgoose/nvim-colorizer.lua', name = 'nvim-colorizer' },
 
-  -- Comments
-  gh 'numToStr/Comment.nvim',
-
   -- Session management
   gh 'stevearc/resession.nvim',
   gh 'axkirillov/hbac.nvim',
   gh 'tiagovla/scope.nvim',
 
-  -- Multi-cursor
-  { src = gh 'mg979/vim-visual-multi', version = 'master' },
-
   -- Formatter & linter
   gh 'stevearc/conform.nvim',
   gh 'mfussenegger/nvim-lint',
-
-  -- Folding
-  gh 'kevinhwang91/promise-async',
-  gh 'kevinhwang91/nvim-ufo',
 
   -- Window management
   gh 'sindrets/winshift.nvim',

@@ -6,7 +6,6 @@ vim.api.nvim_create_autocmd('VimEnter', {
         progress = { enabled = false }, -- handled by fidget.nvim
         ['vim.lsp.util.convert_input_to_markdown_lines'] = true,
         ['vim.lsp.util.stylize_markdown'] = true,
-        ['cmp.entry.get_documentation'] = true, -- requires hrsh7th/nvim-cmp
       },
       routes = {
         { filter = { event = 'msg_show', kind = { '', 'echo', 'echomsg' } }, view = 'notify' },

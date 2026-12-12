@@ -18,10 +18,5 @@ local modules = {
 }
 
 for _, module in ipairs(modules) do
-  local ok, mod = pcall(require, module)
-  if ok and mod.setup then
-    mod.setup()
-  else
-    vim.notify('Failed to load keymap module: ' .. module, vim.log.levels.ERROR)
-  end
+  require(module).setup()
 end

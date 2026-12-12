@@ -41,18 +41,9 @@ require('telescope').setup {
       '!.git',
     },
   },
-  pickers = {
-    live_grep = {
-      additional_args = { '--hidden', '--glob', '!.git' },
-    },
-  },
   extensions = {
     ['ui-select'] = {
       require('telescope.themes').get_dropdown(),
-    },
-    resession = {
-      prompt_title = 'Find Sessions',
-      dir = 'session',
     },
   },
 }

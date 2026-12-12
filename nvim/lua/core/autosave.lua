@@ -1,4 +1,3 @@
-local uv = vim.uv or vim.loop
 local SAVE_DELAY_MS = 3000
 
 local autosave_group = vim.api.nvim_create_augroup('CustomAutoSave', { clear = true })
@@ -14,73 +13,39 @@ local function clear_timer(bufnr)
 end
 
 local function should_save(bufnr)
-  if not vim.api.nvim_buf_is_loaded(bufnr) then
-    return false
-  end
-
   local bo = vim.bo[bufnr]
-  if not bo.modified or not bo.modifiable or bo.readonly then
-    return false
-  end
-
-  if bo.buftype ~= '' then
-    return false
-  end
-
-  local name = vim.api.nvim_buf_get_name(bufnr)
-  if name == '' then
-    return false
-  end
-
-  return true
+  return vim.api.nvim_buf_is_loaded(bufnr)
+    and bo.modified
+    and bo.modifiable
+    and not bo.readonly
+    and bo.buftype == ''
+    and vim.api.nvim_buf_get_name(bufnr) ~= ''
 end
 
 local function save_buffer(bufnr)
-  if not should_save(bufnr) then
-    return
-  end
-
-  vim.api.nvim_buf_call(bufnr, function()
-    pcall(vim.cmd, 'silent! write')
-  end)
-end
-
-local function schedule_save(bufnr, delay)
   clear_timer(bufnr)
-
-  if not should_save(bufnr) then
-    return
-  end
-
-  local timer = uv.new_timer()
-  if not timer then
-    save_buffer(bufnr)
-    return
-  end
-
-  timers[bufnr] = timer
-  timer:start(
-    delay or SAVE_DELAY_MS,
-    0,
-    vim.schedule_wrap(function()
-      clear_timer(bufnr)
-      save_buffer(bufnr)
+  if should_save(bufnr) then
+    vim.api.nvim_buf_call(bufnr, function()
+      vim.cmd 'silent! write'
     end)
-  )
-end
-
-local function restart_timer(bufnr)
-  if timers[bufnr] then
-    schedule_save(bufnr)
   end
 end
 
+local function schedule_save(bufnr)
+  clear_timer(bufnr)
+  if should_save(bufnr) then
+    timers[bufnr] = vim.defer_fn(function()
+      timers[bufnr] = nil -- defer_fn closes its own timer once fired
+      save_buffer(bufnr)
+    end, SAVE_DELAY_MS)
+  end
+end
+
+-- Save right away when leaving a buffer, SAVE_DELAY_MS after leaving insert mode
 vim.api.nvim_create_autocmd('BufLeave', {
   group = autosave_group,
   callback = function(event)
-    local bufnr = event.buf
-    clear_timer(bufnr)
-    save_buffer(bufnr)
+    save_buffer(event.buf)
   end,
 })
 
@@ -91,21 +56,17 @@ vim.api.nvim_create_autocmd('InsertLeave', {
   end,
 })
 
-vim.api.nvim_create_autocmd('InsertEnter', {
+-- Normal-mode activity pushes a pending save back (debounce)
+vim.api.nvim_create_autocmd({ 'CursorMoved', 'TextChanged' }, {
   group = autosave_group,
   callback = function(event)
-    clear_timer(event.buf)
+    if timers[event.buf] then
+      schedule_save(event.buf)
+    end
   end,
 })
 
-vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'TextChanged', 'TextChangedI' }, {
-  group = autosave_group,
-  callback = function(event)
-    restart_timer(event.buf)
-  end,
-})
-
-vim.api.nvim_create_autocmd({ 'BufWipeout', 'BufDelete' }, {
+vim.api.nvim_create_autocmd({ 'InsertEnter', 'BufDelete', 'BufWipeout' }, {
   group = autosave_group,
   callback = function(event)
     clear_timer(event.buf)

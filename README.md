@@ -4,24 +4,74 @@ Personal configuration files for vim, neovim, ghostty, rex, and zsh.
 
 ## Quick Start
 
+This repo is managed with [chezmoi](https://www.chezmoi.io/). The deployable tree
+lives in `home/` (see `.chezmoiroot`); a host config decides where it lands.
+
 ```bash
-# Clone with submodules
 git clone --recursive https://github.com/PatrickChoDev/dotfiles.git ~/dotfiles
-cd ~/dotfiles
 
-# List available programs and their status
-./install.sh --list
+# One-time host setup
+brew install chezmoi   # or: sh -c "$(curl -fsLS get.chezmoi.io)"
+mkdir -p ~/.config/chezmoi
+cat > ~/.config/chezmoi/chezmoi.toml <<'TOML'
+sourceDir = "~/dotfiles"
 
-# Install everything
-./install.sh
+[edit]
+command = "nvim"
 
-# Or install specific program
-./install.sh vim
-./install.sh nvim
-./install.sh ghostty
-./install.sh rex
-./install.sh zsh
+[data.ghostty]
+font-size = 12
+
+[data.tmux]
+status-interval = 5
+TOML
+
+chezmoi diff    # review what would change
+chezmoi apply   # create symlinks and render machine-local overrides
 ```
+
+Without chezmoi (plain symlinks only, no per-machine templating):
+
+```bash
+cd ~/dotfiles
+./install.sh --list   # programs and their status
+./install.sh          # install everything
+./install.sh vim      # or a single program
+./uninstall.sh        # remove the symlinks again
+```
+
+## chezmoi Layout
+
+- `.chezmoiroot` contains `home`, so only `home/` is deployed. `install.sh`,
+  `uninstall.sh`, `lib/`, and the module directories stay repo-only.
+- Symlinks are declared as templates, e.g. `home/symlink_dot_zshrc.tmpl` holds
+  `{{ joinPath .chezmoi.workingTree "zsh" ".zshrc" }}`. Targets are absolute
+  paths into the clone, identical to the ones `install.sh` creates.
+- Source paths mirror the target paths: `home/dot_config/ghostty/symlink_config.tmpl`
+  becomes `~/.config/ghostty/config` (`dot_` = leading `.`, `symlink_` = symlink,
+  `.tmpl` = render).
+- Machine-local overrides are rendered, not linked:
+  `home/dot_config/ghostty/local.tmpl` → `~/.config/ghostty/local` and
+  `home/dot_tmux/local.conf.tmpl` → `~/.tmux/local.conf`, fed by `[data.ghostty]`
+  and `[data.tmux]` in the host config. They are excluded from the `links.sh`
+  files so the fallback installer never overwrites them.
+- `~/.config/chezmoi/chezmoi.toml` is machine-specific and untracked; keep
+  `sourceDir` and the `[data.*]` values there.
+
+Common commands:
+
+| Command | Purpose |
+| --- | --- |
+| `chezmoi status` / `chezmoi diff` | Show drift between `$HOME` and `home/` |
+| `chezmoi apply` | Create/update symlinks and rendered files |
+| `chezmoi edit --apply ~/.tmux/local.conf` | Edit a rendered file through the source |
+| `chezmoi add --template ~/.foo` | Start managing an existing file |
+| `chezmoi verify` | Non-zero exit when `$HOME` differs from the source state |
+
+To manage a new file: add the source entry (e.g.
+`home/symlink_dot_config_new.tmpl`), run `chezmoi diff`, then `chezmoi apply`.
+Add a matching `<module>/links.sh` entry only if the plain-symlink fallback must
+know about it.
 
 ## What It Does
 
@@ -56,8 +106,8 @@ Supported local hooks:
 - `zsh/.zsh/local/*.zsh` for machine-local zsh settings
 - `nvim/local.lua` for machine-local Neovim settings
 - `mise/local.toml` (linked to `~/.config/mise/config.local.toml`) for machine-local mise tools; add with `mise use --path ~/.config/mise/config.local.toml <tool>`
-- `tmux/local.conf` or `~/.tmux/local.conf` for machine-local tmux settings
-- `ghostty/local` or `~/.config/ghostty/local` for machine-local Ghostty settings
+- `[data.tmux]` in `~/.config/chezmoi/chezmoi.toml` → rendered `~/.tmux/local.conf`
+- `[data.ghostty]` in `~/.config/chezmoi/chezmoi.toml` → rendered `~/.config/ghostty/local`
 
 Examples:
 
@@ -69,16 +119,14 @@ printf 'typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_THRESHOLD=2\n' > zsh/.zsh
 cat > nvim/local.lua <<'EOF'
 vim.opt.colorcolumn = '100'
 EOF
-
-mkdir -p ~/.tmux
-printf 'set -g status-interval 1\n' > tmux/local.conf
-
-mkdir -p ~/.config/ghostty
-printf 'font-size = 14\n' > ghostty/local
 ```
 
-If you create `tmux/local.conf` or `ghostty/local` after installing, rerun the
-matching installer so the optional local file is linked into place.
+Per-machine tmux/ghostty overrides go through chezmoi data instead of repo files:
+
+```bash
+chezmoi edit-config   # add e.g. status-interval under [data.tmux]
+chezmoi apply
+```
 
 ### Zsh Prompt
 

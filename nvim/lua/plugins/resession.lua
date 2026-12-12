@@ -14,7 +14,7 @@ resession.setup {
 
 require('telescope').load_extension 'hbac'
 
-local ok_neotree, neotree_utils = pcall(require, 'core.utils.neotree')
+local neotree_utils = require 'core.utils.neotree'
 
 vim.api.nvim_create_autocmd('VimEnter', {
   callback = function()
@@ -40,20 +40,12 @@ vim.api.nvim_create_autocmd('VimEnter', {
       end
     end
 
-    if loaded_session and ok_neotree and neotree_utils.session_post_restore then
+    if loaded_session then
       neotree_utils.session_post_restore()
-    elseif loaded_session then
-      vim.defer_fn(function()
-        pcall(vim.cmd, 'Neotree close')
-      end, 50)
     end
 
     if not loaded_session and not using_stdin and (argc == 0 or is_dir_arg) then
-      if ok_neotree and neotree_utils.session_open_if_needed then
-        neotree_utils.session_open_if_needed()
-      else
-        vim.cmd 'Neotree filesystem show float'
-      end
+      neotree_utils.session_open_if_needed()
     end
   end,
   nested = true,
@@ -73,7 +65,7 @@ vim.api.nvim_create_autocmd('StdinReadPre', {
 
 -- Keymaps
 vim.keymap.set('n', '<leader>sp', function()
-  require('telescope').extensions.resession.resession()
+  resession.load() -- no name → vim.ui.select picker
 end, { desc = 'Search sessions' })
 vim.keymap.set('n', '<leader>ps', function()
   resession.save(vim.fn.getcwd(), { notify = true })

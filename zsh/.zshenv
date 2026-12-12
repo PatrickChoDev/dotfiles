@@ -25,7 +25,7 @@ path=(
 if (( IS_MACOS )); then
   path=(
     "$HOME/Library/Application Support/Jetbrains/Toolbox/scripts"
-    /opt/homebrew/opt/coreutils/libexec/gnubin
+    # /opt/homebrew/opt/coreutils/libexec/gnubin
     $path
   )
 fi

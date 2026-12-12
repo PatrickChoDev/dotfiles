@@ -3,10 +3,10 @@
 -- Auto-install parser + enable highlight/indent for any filetype that has one.
 -- Skip non-file buffers (UI panels, terminals, etc.) and known plugin pseudo-filetypes.
 local skip_ft = {
-  notify = true, ['neo-tree'] = true, ['neo-tree-popup'] = true,
+  ['neo-tree'] = true, ['neo-tree-popup'] = true,
   TelescopePrompt = true, TelescopeResults = true,
-  lazy = true, mason = true, lspinfo = true,
-  alpha = true, dashboard = true,
+  mason = true, lspinfo = true,
+  alpha = true,
   qf = true, help = true, man = true,
   DiffviewFiles = true, DiffviewFileHistory = true,
   NeogitStatus = true, NeogitCommitMessage = true,
@@ -28,4 +28,4 @@ vim.api.nvim_create_autocmd('FileType', {
   end,
 })
 
--- Folding is handled by nvim-ufo (plugins/folding.lua).
+-- Folding is configured in plugins/folding.lua (treesitter foldexpr).

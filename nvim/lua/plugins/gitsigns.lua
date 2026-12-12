@@ -7,8 +7,8 @@ require('gitsigns').setup {
     end
 
     -- Hunk navigation
-    map(']h', gs.next_hunk, 'Next git hunk')
-    map('[h', gs.prev_hunk, 'Previous git hunk')
+    map(']h', function() gs.nav_hunk 'next' end, 'Next git hunk')
+    map('[h', function() gs.nav_hunk 'prev' end, 'Previous git hunk')
 
     -- Hunk operations
     map('<leader>ghs', gs.stage_hunk, '[G]it [H]unk [S]tage')

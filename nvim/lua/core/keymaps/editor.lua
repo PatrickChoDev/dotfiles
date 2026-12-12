@@ -1,7 +1,7 @@
 -- Editor-related keymaps (saving, editing, etc.)
 
 local M = {}
-local opts = { noremap = true, silent = true }
+local opts = { silent = true }
 
 function M.setup()
   -- Save file
@@ -9,7 +9,7 @@ function M.setup()
   vim.keymap.set('i', '<C-s>', '<cmd>w<CR>', opts)
 
   -- Save file without auto-formatting
-  vim.keymap.set('n', '<leader>fn', '<cmd>noautocmd w<CR>', { noremap = true, silent = true, desc = '[F]ile save [N]o format' })
+  vim.keymap.set('n', '<leader>fn', '<cmd>noautocmd w<CR>', { silent = true, desc = '[F]ile save [N]o format' })
 
   -- Quit file
   vim.keymap.set('n', '<C-q>', '<cmd>q<CR>', opts)
@@ -35,14 +35,13 @@ function M.setup()
   vim.keymap.set('n', '<C-S-Right>', ':vertical resize +2<CR>', opts)
 
   -- Toggle line wrapping
-  vim.keymap.set('n', '<leader>Tw', '<cmd>set wrap!<CR>', { noremap = true, silent = true, desc = '[T]oggle [W]rap' })
+  vim.keymap.set('n', '<leader>Tw', '<cmd>set wrap!<CR>', { silent = true, desc = '[T]oggle [W]rap' })
 
   -- macOS-style navigation (works in normal + insert mode)
   -- Home/End (Cmd+← / Cmd+→ or physical Home/End keys)
   vim.keymap.set({ 'n', 'v' }, '<Home>', '^', opts)       -- first non-blank
   vim.keymap.set({ 'n', 'v' }, '<End>', '$', opts)
   vim.keymap.set('i', '<Home>', '<C-o>^', opts)
-  vim.keymap.set('i', '<End>', '<End>', opts)              -- keep insert-mode End natural
 
   -- Word jump (Option+← / Option+→ — terminals send <M-b>/<M-f> or <C-Left>/<C-Right>)
   vim.keymap.set('n', '<C-Left>', 'b', opts)

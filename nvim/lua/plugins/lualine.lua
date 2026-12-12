@@ -1,6 +1,3 @@
-local smooth_buffers = require 'core.statusline.buffers'
-smooth_buffers.setup()
-
 local mode = {
   'mode',
   fmt = function(str)
@@ -32,11 +29,7 @@ local diff = {
 
 local session_name = {
   function()
-    local ok, resession = pcall(require, 'resession')
-    if not ok then
-      return ''
-    end
-    local name = resession.get_current()
+    local name = require('resession').get_current()
     if not name then
       return ''
     end
@@ -50,6 +43,16 @@ local session_name = {
       short = short:sub(1, 19) .. '…'
     end
     return '󰆓 ' .. short
+  end,
+}
+
+-- Only show winbar for non-floating windows
+local winbar_filename = {
+  'filename',
+  file_status = true,
+  path = 1,
+  cond = function()
+    return vim.api.nvim_win_get_config(0).relative == ''
   end,
 }
 
@@ -70,13 +73,12 @@ require('lualine').setup {
     section_separators = { left = '', right = '' },
     component_separators = { left = '', right = '' },
     disabled_filetypes = {
-      statusline = { 'alpha', 'neo-tree', 'TelescopePrompt', 'mason', 'notify' },
+      statusline = { 'alpha', 'neo-tree', 'TelescopePrompt', 'mason' },
       winbar = {
         'alpha',
         'neo-tree',
         'TelescopePrompt',
         'mason',
-        'notify',
         'dap-repl',
         'dapui_watches',
         'dapui_stacks',
@@ -106,20 +108,8 @@ require('lualine').setup {
     lualine_y = { session_name },
     lualine_z = {},
   },
-  -- Tabline removed: use tmux tabs / native neovim tabs instead
-  tabline = {},
   winbar = {
-    lualine_a = {
-      {
-        'filename',
-        file_status = true,
-        path = 1,
-        -- Only show winbar for non-floating windows
-        cond = function()
-          return vim.api.nvim_win_get_config(0).relative == ''
-        end,
-      },
-    },
+    lualine_a = { winbar_filename },
     lualine_b = {},
     lualine_c = {},
     lualine_x = { diff },
@@ -127,16 +117,7 @@ require('lualine').setup {
     lualine_z = { { 'location', padding = 0 }, 'progress' },
   },
   inactive_winbar = {
-    lualine_a = {
-      {
-        'filename',
-        file_status = true,
-        path = 1,
-        cond = function()
-          return vim.api.nvim_win_get_config(0).relative == ''
-        end,
-      },
-    },
+    lualine_a = { winbar_filename },
     lualine_b = {},
     lualine_c = {},
     lualine_x = {},
@@ -149,5 +130,4 @@ require('lualine').setup {
 -- Re-assert global statusline after lualine setup (prevents drift on resize)
 vim.schedule(function()
   vim.o.laststatus = 3
-  vim.o.showtabline = 0 -- tabline removed; tmux handles tabs
 end)

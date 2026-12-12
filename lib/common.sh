@@ -38,13 +38,41 @@ ask_confirmation() {
     local response
 
     while true; do
-        read -p "$(echo -e ${YELLOW}[?]${NC} $prompt [y/n]: )" response
+        if ! read -r -p "$(echo -e "${YELLOW}[?]${NC}") $prompt [y/n]: " response; then
+            # No input available (EOF) — treat as "no" so scripts never hang
+            [ -n "$response" ] || echo ""
+            return 1
+        fi
+
         case "$response" in
             [Yy]* ) return 0;;
             [Nn]* ) return 1;;
             * ) echo "Please answer y or n.";;
         esac
     done
+}
+
+# Expand a leading ~ to $HOME
+expand_home() {
+    printf '%s\n' "${1/#\~/$HOME}"
+}
+
+# Parse a "source -> target" entry into LINK_SRC and LINK_TARGET (target expanded)
+parse_link_entry() {
+    LINK_SRC="$(echo "${1%% ->*}" | xargs)"
+    LINK_TARGET="$(expand_home "$(echo "${1##*-> }" | xargs)")"
+}
+
+# Resolve a module-relative source into LINK_ABS_SRC ("." means the module dir)
+resolve_link_source() {
+    local module_dir="$1"
+    local src="$2"
+
+    if [ "$src" = "." ]; then
+        LINK_ABS_SRC="$module_dir"
+    else
+        LINK_ABS_SRC="$module_dir/$src"
+    fi
 }
 
 # Check if a path exists and handle conflicts
@@ -127,23 +155,13 @@ install_module() {
     init_submodules "$module_dir"
 
     for entry in "${LINKS[@]}"; do
-        # Parse "source -> target" — trim surrounding whitespace from each part
-        local src target
-        src="$(echo "${entry%% ->*}" | xargs)"
-        target="$(echo "${entry##*-> }" | xargs)"
+        local abs_src target
+        parse_link_entry "$entry"
+        resolve_link_source "$module_dir" "$LINK_SRC"
+        abs_src="$LINK_ABS_SRC"
+        target="$LINK_TARGET"
 
-        # Resolve source: "." means the module dir itself
-        local abs_src
-        if [ "$src" = "." ]; then
-            abs_src="$module_dir"
-        else
-            abs_src="$module_dir/$src"
-        fi
-
-        # Expand ~ in target
-        target="${target/#\~/$HOME}"
-
-        # Skip if source doesn't exist
+        # Skip if source doesn't exist (optional links)
         if [ ! -e "$abs_src" ]; then
             print_warning "Source not found, skipping: $abs_src"
             continue
@@ -153,6 +171,249 @@ install_module() {
     done
 
     print_success "${DESCRIPTION} installation completed!"
+}
+
+# Print the newest <target>.backup.<timestamp> path, or return 1
+newest_backup() {
+    local target="$1"
+    local candidates=()
+    local f
+
+    for f in "$target".backup.*; do
+        { [ -e "$f" ] || [ -L "$f" ]; } || continue
+        candidates+=("$f")
+    done
+
+    [ ${#candidates[@]} -gt 0 ] || return 1
+    printf '%s\n' "${candidates[@]}" | sort | tail -n 1
+}
+
+# Restore the newest backup for a target and delete the remaining backups
+restore_backup() {
+    local target="$1"
+    local newest f
+    local stale=()
+
+    if ! newest="$(newest_backup "$target")"; then
+        print_info "No backup to restore for: $target"
+        return 0
+    fi
+
+    for f in "$target".backup.*; do
+        { [ -e "$f" ] || [ -L "$f" ]; } || continue
+        [ "$f" = "$newest" ] || stale+=("$f")
+    done
+
+    if mv "$newest" "$target"; then
+        print_success "Restored backup: $target"
+    else
+        print_error "Failed to restore backup: $newest"
+        return 1
+    fi
+
+    for f in "${stale[@]}"; do
+        rm -rf "$f"
+        print_info "Removed stale backup: $f"
+    done
+
+    return 0
+}
+
+# Remove empty parent dirs left behind, but only inside ~/.config
+prune_empty_parents() {
+    local path="$1"
+    local dry_run="${DRY_RUN:-false}"
+    local config_root="$HOME/.config"
+    local dir
+
+    dir="$(dirname "$path")"
+    while [ "$dir" != "$config_root" ] && [ "$dir" != "$HOME" ] && [ "$dir" != "/" ]; do
+        case "$dir" in
+            "$config_root"/*) ;;
+            *) return 0 ;;
+        esac
+
+        if [ ! -d "$dir" ]; then
+            dir="$(dirname "$dir")"
+            continue
+        fi
+
+        # Stop at the first non-empty directory (nothing above it is removable)
+        if [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+            return 0
+        fi
+
+        if [ "$dry_run" = "true" ]; then
+            print_info "[dry-run] Would remove empty dir: $dir"
+        elif rmdir "$dir" 2>/dev/null; then
+            print_info "Removed empty dir: $dir"
+        else
+            return 0
+        fi
+
+        dir="$(dirname "$dir")"
+    done
+
+    return 0
+}
+
+# Remove all symlinks declared in a module's links.sh
+# Honors DRY_RUN and RESTORE_BACKUPS (defaults: false/true)
+uninstall_module() {
+    local module_dir="$1"
+    local dry_run="${DRY_RUN:-false}"
+    local restore="${RESTORE_BACKUPS:-true}"
+
+    load_module_links "$module_dir" || return 1
+
+    print_info "Uninstalling ${DESCRIPTION}..."
+
+    local removed=0 skipped=0 failed=0
+    local entry target abs_src link_dest newest
+
+    for entry in "${LINKS[@]}"; do
+        parse_link_entry "$entry"
+        resolve_link_source "$module_dir" "$LINK_SRC"
+        target="$LINK_TARGET"
+        abs_src="$LINK_ABS_SRC"
+
+        if [ ! -L "$target" ]; then
+            if [ -e "$target" ]; then
+                print_warning "Not a symlink, leaving in place: $target"
+                skipped=$((skipped + 1))
+            else
+                print_info "Already removed: $target"
+            fi
+            continue
+        fi
+
+        link_dest="$(readlink "$target")"
+        if [ "$link_dest" != "$abs_src" ]; then
+            print_warning "Symlink not managed by this repo, leaving: $target -> $link_dest"
+            skipped=$((skipped + 1))
+            continue
+        fi
+
+        if [ "$dry_run" = "true" ]; then
+            print_info "[dry-run] Would remove: $target"
+            if [ "$restore" = "true" ] && newest="$(newest_backup "$target")"; then
+                print_info "[dry-run] Would restore: $newest -> $target"
+            fi
+            removed=$((removed + 1))
+            continue
+        fi
+
+        if rm -f "$target"; then
+            print_success "Removed: $target"
+            removed=$((removed + 1))
+        else
+            print_error "Failed to remove: $target"
+            failed=$((failed + 1))
+            continue
+        fi
+
+        if [ "$restore" = "true" ]; then
+            restore_backup "$target" || failed=$((failed + 1))
+        fi
+
+        prune_empty_parents "$target"
+    done
+
+    if [ "$failed" -gt 0 ]; then
+        print_error "${DESCRIPTION}: $removed removed, $skipped skipped, $failed failed"
+        return 1
+    fi
+
+    print_success "${DESCRIPTION}: $removed removed, $skipped skipped"
+    return 0
+}
+
+# Discover programs: any subdirectory containing a links.sh
+get_programs() {
+    local programs=()
+    local dir
+
+    for dir in "$DOTFILES_DIR"/*/; do
+        if [ -f "${dir}links.sh" ]; then
+            programs+=("$(basename "$dir")")
+        fi
+    done
+
+    echo "${programs[@]}"
+}
+
+# Report link status for a program: installed | conflict | not-installed | unknown
+check_install_status() {
+    local program="$1"
+    local program_dir="$DOTFILES_DIR/$program"
+
+    load_module_links "$program_dir" 2>/dev/null || { echo "unknown"; return 0; }
+
+    local installed=0 conflict=0 free=0
+    local entry abs_src target
+
+    for entry in "${LINKS[@]}"; do
+        parse_link_entry "$entry"
+        resolve_link_source "$program_dir" "$LINK_SRC"
+        abs_src="$LINK_ABS_SRC"
+        target="$LINK_TARGET"
+
+        # Skip entries whose source doesn't exist (optional links)
+        [ -e "$abs_src" ] || continue
+
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            if [ -L "$target" ] && [ "$(readlink "$target")" = "$abs_src" ]; then
+                installed=$((installed + 1))
+            else
+                conflict=$((conflict + 1))
+            fi
+        else
+            free=$((free + 1))
+        fi
+    done
+
+    if [ $installed -gt 0 ] && [ $conflict -eq 0 ] && [ $free -eq 0 ]; then
+        echo "installed"
+    elif [ $conflict -gt 0 ]; then
+        echo "conflict"
+    else
+        echo "not-installed"
+    fi
+}
+
+# List all available programs with status
+list_programs() {
+    echo -e "${BLUE}Available programs:${NC}"
+    echo ""
+
+    local programs program program_dir description status
+    local status_icon status_text
+
+    read -ra programs <<< "$(get_programs)"
+
+    for program in "${programs[@]}"; do
+        program_dir="$DOTFILES_DIR/$program"
+
+        load_module_links "$program_dir" 2>/dev/null || continue
+        description="${DESCRIPTION:-No description available}"
+
+        status=$(check_install_status "$program")
+
+        case "$status" in
+        installed)
+            status_icon="${GREEN}✓${NC}"; status_text="${GREEN}installed${NC}" ;;
+        conflict)
+            status_icon="${YELLOW}⚠${NC}"; status_text="${YELLOW}conflict${NC}" ;;
+        not-installed)
+            status_icon="${BLUE}○${NC}"; status_text="${BLUE}not installed${NC}" ;;
+        *)
+            status_icon="${RED}?${NC}"; status_text="${RED}unknown${NC}" ;;
+        esac
+
+        echo -e "  $status_icon ${YELLOW}$program${NC} [$status_text]"
+        echo -e "    $description"
+        echo ""
+    done
 }
 
 # Check if directory is a git repository

@@ -1,0 +1,6 @@
+# Rendered by chezmoi from [data.tmux] in ~/.config/chezmoi/chezmoi.toml.
+# Change it with: chezmoi edit --apply ~/.tmux/local.conf
+# Loaded by tmux/tmux.conf via: source-file -q ~/.tmux/local.conf
+
+{{ range $key, $value := index . "tmux" }}set -g {{ $key }} {{ $value }}
+{{ end }}

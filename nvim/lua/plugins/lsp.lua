@@ -8,7 +8,6 @@ local icons = {
 vim.diagnostic.config {
   signs = false,
   virtual_text = {
-    severity_sort = true,
     spacing = 4,
     prefix = '',
     format = function(diagnostic)
@@ -48,7 +47,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
       vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = desc })
     end
 
-    map('K', vim.lsp.buf.hover, 'Hover documentation')
     map('gd', require('telescope.builtin').lsp_definitions, '[G]oto [D]efinition')
     map('gr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
     map('gI', require('telescope.builtin').lsp_implementations, '[G]oto [I]mplementation')
@@ -59,13 +57,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
       local params = vim.lsp.util.make_position_params(0, 'utf-16')
       vim.lsp.buf_request(event.buf, 'textDocument/definition', params, function(_, result)
         if not result or vim.tbl_isempty(result) then return end
-        local loc = vim.islist(result) and result[1] or result
-        local uri = loc.uri or loc.targetUri
-        local range = loc.range or loc.targetSelectionRange
-        local bufnr = vim.uri_to_bufnr(uri)
-        vim.fn.bufload(bufnr)
-        local lines = vim.api.nvim_buf_get_lines(bufnr, math.max(0, range.start.line - 3), range.start.line + 10, false)
-        vim.lsp.util.open_floating_preview(lines, vim.filetype.match { buf = bufnr } or '', {
+        vim.lsp.util.preview_location(vim.islist(result) and result[1] or result, {
           border = 'single',
           max_width = 80,
         })
@@ -78,27 +70,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
     map('<leader>cw', require('telescope.builtin').lsp_dynamic_workspace_symbols, '[C]ode symbols in [W]orkspace')
 
     local client = vim.lsp.get_client_by_id(event.data.client_id)
-    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight) then
-      local highlight_augroup = vim.api.nvim_create_augroup('LspHighlight', { clear = false })
-      vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-        buffer = event.buf,
-        group = highlight_augroup,
-        callback = vim.lsp.buf.document_highlight,
-      })
-      vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-        buffer = event.buf,
-        group = highlight_augroup,
-        callback = vim.lsp.buf.clear_references,
-      })
-      vim.api.nvim_create_autocmd('LspDetach', {
-        group = vim.api.nvim_create_augroup('LspHighlightDetach', { clear = true }),
-        callback = function(event2)
-          vim.lsp.buf.clear_references()
-          vim.api.nvim_clear_autocmds { group = 'LspHighlight', buffer = event2.buf }
-        end,
-      })
-    end
-
     if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint) then
       map('<leader>Th', function()
         vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf })
@@ -107,21 +78,27 @@ vim.api.nvim_create_autocmd('LspAttach', {
   end,
 })
 
-require('mason-lspconfig').setup {
-  ensure_installed = {
-    'lua_ls', 'ts_ls', 'denols', 'html', 'cssls', 'pylsp', 'jsonls',
-    'tailwindcss', 'dockerls', 'sqlls', 'terraformls', 'yamlls',
-    'rust_analyzer', 'clangd',
-  },
-  automatic_installation = true,
-}
+-- Mason registry + server enabling cost ~25 ms, so run them right after startup instead of
+-- during it. Safe: vim.lsp.enable() re-fires FileType for buffers that are already open.
+vim.api.nvim_create_autocmd('VimEnter', {
+  once = true,
+  callback = vim.schedule_wrap(function()
+    require('mason-lspconfig').setup {
+      ensure_installed = {
+        'lua_ls', 'ts_ls', 'denols', 'html', 'cssls', 'pylsp', 'jsonls',
+        'tailwindcss', 'dockerls', 'sqlls', 'terraformls', 'yamlls',
+        'rust_analyzer', 'clangd',
+      },
+    }
 
-require('mason-tool-installer').setup {
-  ensure_installed = {
-    'stylua', 'prettier', 'black', 'isort', 'shfmt', 'taplo',
-    'ruff', 'eslint_d', 'hadolint', 'clang-format', 'shellcheck',
-  },
-}
+    require('mason-tool-installer').setup {
+      ensure_installed = {
+        'stylua', 'prettier', 'black', 'isort', 'shfmt', 'taplo',
+        'ruff', 'eslint_d', 'hadolint', 'clang-format', 'shellcheck',
+      },
+    }
+  end),
+})
 
 vim.lsp.enable 'gleam'
 
@@ -129,10 +106,13 @@ vim.lsp.config('lua_ls', {
   settings = {
     Lua = {
       diagnostics = { globals = { 'vim' } },
-      workspace = { library = vim.api.nvim_get_runtime_file('', true) },
       format = { enable = false },
     },
   },
+  -- Scan runtimepath only when lua_ls actually starts, not on every nvim launch
+  before_init = function(_, config)
+    config.settings.Lua.workspace = { library = vim.api.nvim_get_runtime_file('', true) }
+  end,
 })
 
 vim.lsp.config('pylsp', {
@@ -154,8 +134,6 @@ vim.lsp.config('rust_analyzer', {
     },
   },
 })
-
--- update_in_insert is already set in vim.diagnostic.config above
 
 -- LSP toggle keymaps (set lazily once commands are registered)
 vim.api.nvim_create_autocmd('User', {

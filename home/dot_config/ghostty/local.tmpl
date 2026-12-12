@@ -1,0 +1,6 @@
+# Rendered by chezmoi from [data.ghostty] in ~/.config/chezmoi/chezmoi.toml.
+# Change it with: chezmoi edit --apply ~/.config/ghostty/local
+# Loaded by ghostty/config via: config-file = ?local
+
+{{ range $key, $value := index . "ghostty" }}{{ $key }} = {{ $value }}
+{{ end }}
