@@ -1,4 +1,4 @@
-# Backup files created by install script
+# Backup files
 *.backup.*
 
 # OS-specific files
@@ -37,8 +37,6 @@ local/
 *.local
 zsh/.zsh/local/
 nvim/local.lua
-tmux/local.conf
-ghostty/local
 mise/local.toml
 
 # Compiled files
